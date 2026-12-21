@@ -42,5 +42,6 @@ build/
 ### VS Code ###
 .vscode/
 
-*.db
-db/*
+/db/
+*.mv.db
+*.trace.db

@@ -1,20 +1,26 @@
 package ru.yandex.practicum.filmorate.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
+import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 import ru.yandex.practicum.filmorate.validator.UserValidator;
 
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class UserService {
+
     private final UserStorage userStorage;
+
+    public UserService(
+            @Qualifier("userDbStorage") UserStorage userStorage
+    ) {
+        this.userStorage = userStorage;
+    }
 
     public List<User> getAllUsers() {
         return userStorage.findAll();
@@ -22,9 +28,13 @@ public class UserService {
 
     public User getUserById(int id) {
         User user = userStorage.findById(id);
+
         if (user == null) {
-            throw new NotFoundException("Пользователь с id " + id + " не найден");
+            throw new NotFoundException(
+                    "Пользователь с id " + id + " не найден"
+            );
         }
+
         return user;
     }
 
@@ -34,54 +44,44 @@ public class UserService {
     }
 
     public User updateUser(User user) {
-        if (user.getId() == 0 || userStorage.findById(user.getId()) == null) {
-            throw new NotFoundException("Пользователь с id " + user.getId() + " не найден");
-        }
+        getUserById(user.getId());
         UserValidator.validate(user);
         return userStorage.update(user);
     }
 
+    @Transactional
     public User addFriend(int userId, int friendId) {
-        User user = getUserById(userId);
-        User friend = getUserById(friendId);
+        getUserById(userId);
+        getUserById(friendId);
 
-        user.getFriends().add(friendId);
-        friend.getFriends().add(userId);
+        if (userId == friendId) {
+            throw new ValidationException(
+                    "Нельзя добавить себя в друзья"
+            );
+        }
 
-        userStorage.update(user);
-        userStorage.update(friend);
-        return user;
+        userStorage.addFriend(userId, friendId);
+        return getUserById(userId);
     }
 
+    @Transactional
     public User removeFriend(int userId, int friendId) {
-        User user = getUserById(userId);
-        User friend = getUserById(friendId);
+        getUserById(userId);
+        getUserById(friendId);
 
-        user.getFriends().remove(friendId);
-        friend.getFriends().remove(userId);
-
-        userStorage.update(user);
-        userStorage.update(friend);
-        return user;
+        userStorage.removeFriend(userId, friendId);
+        return getUserById(userId);
     }
 
     public List<User> getFriends(int userId) {
-        User user = getUserById(userId);
-        return user.getFriends().stream()
-                .map(userStorage::findById)
-                .collect(Collectors.toList());
+        getUserById(userId);
+        return userStorage.findFriends(userId);
     }
 
     public List<User> getCommonFriends(int userId, int otherUserId) {
-        User user = getUserById(userId);
-        User otherUser = getUserById(otherUserId);
+        getUserById(userId);
+        getUserById(otherUserId);
 
-        Set<Integer> commonIds = user.getFriends().stream()
-                .filter(otherUser.getFriends()::contains)
-                .collect(Collectors.toSet());
-
-        return commonIds.stream()
-                .map(userStorage::findById)
-                .collect(Collectors.toList());
+        return userStorage.findCommonFriends(userId, otherUserId);
     }
 }

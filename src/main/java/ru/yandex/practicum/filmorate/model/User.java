@@ -1,5 +1,6 @@
 package ru.yandex.practicum.filmorate.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -13,5 +14,7 @@ public class User {
     private String login;
     private String name;
     private LocalDate birthday;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Set<Integer> friends = new HashSet<>();
 }
